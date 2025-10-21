@@ -74,16 +74,41 @@ Example output:
 
 ## 💻 Local Development
 
-To run the API locally, create a `.dev.vars` file at the root with your Redis credentials:
+### Install dependencies
 
 ```bash
-UPSTASH_REDIS_REST_URL=""
-UPSTASH_REDIS_REST_TOKEN=""
+npm install
 ```
 
-Get these values from your [Upstash Redis Dashboard](https://upstash.com/).
+### Setup Workers KV
+
+```bash
+npx wrangler kv namespace create zplex
+```
+
+### Run locally
+
+```bash
+npm run dev
+```
+
+### Deploy to Cloudflare
+
+```bash
+npm run deploy
+```
 
 ---
+
+## Usage 📡
+
+```http
+GET / HTTP/1.1
+```
+
+```http
+GET /details HTTP/1.1
+```
 
 ## 📝 Data Source & Acknowledgements
 

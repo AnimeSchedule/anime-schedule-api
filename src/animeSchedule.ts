@@ -1,16 +1,16 @@
 import { parseHTML } from "linkedom";
 
-type Schedule = {
+export type Schedule = {
     success: boolean;
     days?: DaySchedule[];
 };
 
-type DaySchedule = {
+export type DaySchedule = {
     day: string;
     anime: Anime[];
 };
 
-type Anime = {
+export type Anime = {
     title: string;
     link: string;
     status: {

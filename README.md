@@ -92,15 +92,10 @@ Create the KV namespace used for caching:
 npx wrangler kv namespace create anime_schedule_api
 ```
 
-Add the generated namespace ID to your `wrangler.jsonc`:
+### 3. Add MyAnimeList API Client ID in Secrets
 
-```json
-"kv_namespaces": [
-	{
-		"binding": "anime_schedule_api",
-		"id": "<your-namespace-id>"
-	}
-]
+```bash
+wrangler secret put MYANIMELIST_CLIENT_ID
 ```
 
 ### 4. Run locally
@@ -152,8 +147,8 @@ Response:
 
 ### 🔹 `GET /details`
 
-Fetches detailed information for all currently airing anime using the **Jikan API**.
-All responses from Jikan are **cached in Workers KV** to reduce API calls and improve performance.
+Fetches detailed information for all currently airing anime using the **MyAnimeList API**.
+All responses from MyAnimeList are **cached in Workers KV** to reduce API calls and improve performance.
 
 Example:
 
@@ -185,8 +180,8 @@ Response:
 * The data source for this project is the amazing [MyAnimeList forum post](https://myanimelist.net/forum/?topicid=1692966), maintained and updated by the community.
   🙏 Huge thanks to **Kenny_Stryker** and everyone else involved in creating and maintaining that post.
 
-* Additional anime metadata provided by the [Jikan API](https://jikan.moe/), an open-source MyAnimeList API wrapper.
-  **All Jikan responses are cached in Workers KV when using the `/details` endpoint.**
+* Additional anime metadata provided by the [MyAnimeList API](https://myanimelist.net/apiconfig/references/api/v2),.
+  **All MyAnimeList responses are cached in Workers KV when using the `/details` endpoint.**
 
 This API was built for **personal use** and later open-sourced for the community.
 If the post author or contributors ever raise concerns, the public distribution will be **gladly taken down** out of respect.

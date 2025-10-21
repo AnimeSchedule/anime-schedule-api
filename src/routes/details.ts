@@ -1,9 +1,9 @@
 import { getAnimeSchedule } from "../api/animeSchedule";
-import { fetchJikanData } from "../api/jikan";
+import { fetchMalData } from "../api/mal";
 import { getSecondsUntilEndOfUTCDate } from "../utils/date";
 import { getOrSetKV } from "../cache";
 
-export async function detailsHandler(kv: KVNamespace) {
+export async function detailsHandler(kv: KVNamespace, MYANIMELIST_CLIENT_ID: string) {
     let schedule = await getOrSetKV(
         kv,
         "schedule:today",
@@ -12,7 +12,7 @@ export async function detailsHandler(kv: KVNamespace) {
     );
 
     const allAnime = schedule.days?.flatMap(d => d.anime) ?? [];
-    await fetchJikanData(allAnime, kv);
+    await fetchMalData(allAnime, kv , MYANIMELIST_CLIENT_ID);
 
     return new Response(JSON.stringify(schedule), {
         headers: { "Content-Type": "application/json" },

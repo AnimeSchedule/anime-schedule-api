@@ -1,5 +1,3 @@
-import { JikanData } from "./jikan";
-
 export type Schedule = {
     success: boolean;
     days?: DaySchedule[];

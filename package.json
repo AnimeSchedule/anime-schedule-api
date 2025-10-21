@@ -1,6 +1,6 @@
 {
 	"name": "anime-schedule-api",
-	"version": "0.0.0",
+	"version": "1.0.0",
 	"private": true,
 	"scripts": {
 		"deploy": "wrangler deploy",
@@ -10,14 +10,14 @@
 		"cf-typegen": "wrangler types"
 	},
 	"devDependencies": {
-		"@cloudflare/vitest-pool-workers": "^0.7.5",
-		"@cloudflare/workers-types": "^4.20250406.0",
-		"typescript": "^5.5.2",
-		"vitest": "~3.0.7",
-		"wrangler": "^4.7.2"
+		"@cloudflare/vitest-pool-workers": "^ 0.9.13",
+		"@cloudflare/workers-types": "^4.20251014.0",
+		"typescript": "^5.9.3",
+		"vitest": "^3.2.4 ",
+		"wrangler": "^4.43.0"
 	},
 	"dependencies": {
-		"@upstash/redis": "^1.34.6",
-		"linkedom": "^0.18.9"
+		"@upstash/redis": "^1.35.6",
+		"linkedom": "^0.18.12"
 	}
 }

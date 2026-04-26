@@ -1,4 +1,3 @@
-import { Anime } from "../types/anime";
 import { MyAnimeListApiData } from "../types/mal";
 
 const MYANIMELIST_API = "https://api.myanimelist.net/v2";
@@ -7,8 +6,8 @@ const BATCH_SIZE = 5;
 
 type Logger = (obj: Record<string, any>) => void;
 
-export async function fetchMalData(
-    animeList: Anime[],
+export async function fetchMalData<T extends BaseAnime>(
+    animeList: T[],
     kv: KVNamespace,
     MYANIMELIST_CLIENT_ID: string,
     log: Logger = console.log
@@ -27,7 +26,7 @@ export async function fetchMalData(
 
         // Update anime objects with fetched data
         for (const malId of Object.keys(fetched)) {
-            for (const anime of malIdToAnimeMap[malId]) Object.assign(anime, fetched[malId]);
+            for (const anime of malIdToAnimeMap[malId]) Object.assign(anime as any, fetched[malId]);;
         }
     }
 
@@ -41,12 +40,22 @@ export async function fetchMalData(
     }
 
     log({ step: "fetch_mal_complete", totalFetched: malIdsToFetch.length });
+    animeList.sort((a: any, b: any) => {
+        const aDate = a.end_date ? new Date(a.end_date).getTime() : 0;
+        const bDate = b.end_date ? new Date(b.end_date).getTime() : 0;
+
+        if (!a.end_date && !b.end_date) return 0;
+        if (!a.end_date) return 1;
+        if (!b.end_date) return -1;
+
+        return bDate - aDate;
+    });
 }
 
 /** Extract MAL IDs from anime URLs and map to Anime objects */
-function extractMalIds(animeList: Anime[], log: Logger) {
+function extractMalIds<T extends BaseAnime>(animeList: T[], log: Logger) {
     const activeMalIds = new Set<string>();
-    const malIdToAnimeMap: Record<string, Anime[]> = {};
+    const malIdToAnimeMap: Record<string, T[]> = {};
 
     for (const anime of animeList) {
         const match = anime.url.match(/anime\/(\d+)\//);
@@ -69,13 +78,13 @@ async function loadCache(kv: KVNamespace, log: Logger) {
     const cachedJson = await kv.get(CACHE_KEY, "json") as Record<string, MyAnimeListApiData> | null;
     const cache = cachedJson ?? {};
     log({ step: "cache_loaded", totalEntries: Object.keys(cache).length });
-    return cache;
+    return {};
 }
 
 /** Determine which MAL IDs need fetching */
-function determineMalIdsToFetch(
+function determineMalIdsToFetch<T extends BaseAnime>(
     activeMalIds: Set<string>,
-    malIdToAnimeMap: Record<string, Anime[]>,
+    malIdToAnimeMap: Record<string, T[]>,
     cache: Record<string, MyAnimeListApiData>,
     log: Logger
 ) {
@@ -94,9 +103,9 @@ function determineMalIdsToFetch(
 }
 
 /** Fetch MAL data in batches */
-async function fetchMalBatch(
+async function fetchMalBatch<T extends BaseAnime>(
     malIds: string[],
-    malIdToAnimeMap: Record<string, Anime[]>,
+    malIdToAnimeMap: Record<string, T[]>,
     clientId: string,
     log: Logger
 ) {
@@ -105,7 +114,7 @@ async function fetchMalBatch(
     for (let i = 0; i < malIds.length; i += BATCH_SIZE) {
         const batch = malIds.slice(i, i + BATCH_SIZE);
         await Promise.all(batch.map(async (malId) => {
-            const url = `${MYANIMELIST_API}/anime/${malId}?fields=id,title,main_picture,alternative_titles,synopsis,mean,num_episodes,source,studios,genres`;
+            const url = `${MYANIMELIST_API}/anime/${malId}?fields=id,title,main_picture,alternative_titles,synopsis,mean,num_episodes,source,studios,genres,start_date,end_date`;
 
             try {
                 const res = await fetch(url, { headers: { "X-MAL-CLIENT-ID": clientId } });
@@ -132,7 +141,10 @@ async function fetchMalBatch(
                     source: data?.source || null,
                     studios: data?.studios?.map((s: any) => s.name).join(", ") || null,
                     genres: data?.genres?.map((g: any) => g.name).join(", ") || null,
+                    start_date: data?.start_date || null,
+                    end_date: data?.end_date || null,
                 };
+                console.log(`Fetched MAL data for ID ${malId}: ${malData.title} ${malData.end_date}`);
 
                 fetchedData[malId] = malData;
                 log({ step: "fetched", malId, title: malData.title });

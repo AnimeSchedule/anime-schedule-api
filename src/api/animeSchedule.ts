@@ -1,7 +1,8 @@
 import { parseHTML } from "linkedom";
-import { Schedule, DaySchedule, Anime } from "../types/anime";
+import { Schedule, Anime } from "../types/anime";
+import { archive, ArchiveAnime } from "../types/archive";
 
-const MAL_POST_LINK = "https://myanimelist.net/forum/?topicid=1692966";
+const MAL_POST_LINK = "https://myanimelist.net/forum/?goto=post&topicid=1692966&id=53221626";
 
 export async function getAnimeSchedule(): Promise<Schedule> {
     try {
@@ -12,7 +13,7 @@ export async function getAnimeSchedule(): Promise<Schedule> {
         const { document } = parseHTML(text);
 
         const postBlock = document
-            .getElementById("message53221626")
+            .getElementById("msg53221626")
             ?.querySelectorAll("ul");
 
         if (!postBlock || postBlock.length === 0) return { success: false };
@@ -76,6 +77,56 @@ export async function getAnimeSchedule(): Promise<Schedule> {
         }
 
         return schedule;
+    } catch (err) {
+        console.error("Error:", err);
+        return { success: false };
+    }
+}
+
+export async function getAiredArchive(): Promise<archive> {
+    try {
+        const response = await fetch(MAL_POST_LINK);
+        if (!response.ok) return { success: false };
+
+        const text = await response.text();
+        const { document } = parseHTML(text);
+
+        const spoilers = document
+            .getElementById("msg53221626")
+            ?.querySelectorAll(".spoiler");
+
+        if (!spoilers || spoilers.length === 0) return { success: false };
+
+        const archive = { success: true, archive: [] as ArchiveAnime[] };
+
+        for (const spoiler of spoilers) {
+            const ul = spoiler.querySelector("ul");
+            if (!ul) continue;
+
+            const archiveList: ArchiveAnime[] = [];
+
+            for (const animeLi of ul.querySelectorAll("li")) {
+                const anchor = animeLi.querySelector("a");
+                if (!anchor) continue;
+
+                const title = anchor.textContent ?? "Unknown";
+                const url = anchor.getAttribute("href") ?? "";
+
+                const fullText = animeLi.textContent || "";
+                const studioMatch = fullText.match(/\(([^()]+)\)\s*$/);
+                const studio = studioMatch ? studioMatch[1].trim() : "Unknown";
+
+                archiveList.push({
+                    title,
+                    url,
+                    studio: studio,
+                });
+            }
+            archive.archive?.push(...archiveList);
+        }
+
+        archive.archive?.sort((a, b) => a.title.localeCompare(b.title));
+        return archive;
     } catch (err) {
         console.error("Error:", err);
         return { success: false };

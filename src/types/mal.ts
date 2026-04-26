@@ -10,4 +10,6 @@ export type MyAnimeListApiData = {
     source: string;
     studios: string;
     genres: string;
+    start_date: string | null;
+    end_date: string | null;
 };

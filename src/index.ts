@@ -1,7 +1,7 @@
 import type { Env } from "./types/env";
 import { rootHandler } from "./routes/root";
 import { detailsHandler } from "./routes/details";
-import { historyHandler } from "./routes/history";
+import { archiveHandler, archiveDetailsHandler } from "./routes/archive";
 
 
 function withCors(response: Response): Response {
@@ -42,8 +42,11 @@ export default {
             case "/details":
                 response = await detailsHandler(env);
                 break;
-            case "/history":
-                response = await historyHandler(env);
+            case "/archive":
+                response = await archiveHandler(env);
+                break;
+            case "/archive/details":
+                response = await archiveDetailsHandler(env);
                 break;
             default:
                 response = new Response("Not Found", { status: 404 });

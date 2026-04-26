@@ -1,10 +1,8 @@
+import type { Env } from "./types/env";
 import { rootHandler } from "./routes/root";
 import { detailsHandler } from "./routes/details";
+import { historyHandler } from "./routes/history";
 
-type Env = {
-    anime_schedule_api: KVNamespace;
-    MYANIMELIST_CLIENT_ID: string;
-};
 
 function withCors(response: Response): Response {
     const headers = new Headers(response.headers);
@@ -39,10 +37,13 @@ export default {
 
         switch (pathname) {
             case "/":
-                response = await rootHandler(env.anime_schedule_api);
+                response = await rootHandler(env);
                 break;
             case "/details":
-                response = await detailsHandler(env.anime_schedule_api, env.MYANIMELIST_CLIENT_ID);
+                response = await detailsHandler(env);
+                break;
+            case "/history":
+                response = await historyHandler(env);
                 break;
             default:
                 response = new Response("Not Found", { status: 404 });

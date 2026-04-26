@@ -1,7 +1,7 @@
 import { parseHTML } from "linkedom";
 import { Schedule, DaySchedule, Anime } from "../types/anime";
 
-const MAL_POST_LINK = "https://myanimelist.net/forum/?topicid=1692966";
+const MAL_POST_LINK = "https://myanimelist.net/forum/?goto=post&topicid=1692966&id=53221626";
 
 export async function getAnimeSchedule(): Promise<Schedule> {
     try {
@@ -12,7 +12,7 @@ export async function getAnimeSchedule(): Promise<Schedule> {
         const { document } = parseHTML(text);
 
         const postBlock = document
-            .getElementById("message53221626")
+            .getElementById("msg53221626")
             ?.querySelectorAll("ul");
 
         if (!postBlock || postBlock.length === 0) return { success: false };

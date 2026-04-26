@@ -1,13 +1,15 @@
+import type { Env } from "../types/env";
 import { getAnimeSchedule } from "../api/animeSchedule";
 import { getSecondsUntilEndOfUTCDate } from "../utils/date";
 import { getOrSetKV } from "../cache";
 
-export async function rootHandler(kv: KVNamespace) {
+export async function rootHandler(env: Env) {
     const schedule = await getOrSetKV(
-        kv,
+        env.anime_schedule_api,
         "schedule:today",
         getAnimeSchedule,
-        getSecondsUntilEndOfUTCDate()
+        getSecondsUntilEndOfUTCDate(),
+        env
     );
 
     return new Response(JSON.stringify(schedule), {

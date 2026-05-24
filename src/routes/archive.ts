@@ -20,7 +20,7 @@ export async function archiveHandler(env: Env) {
 
 
 export async function archiveDetailsHandler(env: Env) {
-    let archive = await getOrSetKV(
+    const archive = await getOrSetKV(
         env.anime_schedule_api,
         "aired_archive_details",
         getAiredArchive,
@@ -29,9 +29,25 @@ export async function archiveDetailsHandler(env: Env) {
     );
 
     const allAnime = archive.archive ?? [];
-    await fetchMalData(allAnime, env.anime_schedule_api, env.MYANIMELIST_CLIENT_ID);
+
+    const missingAnime = allAnime.filter(
+        (anime: any) =>
+            !anime.mal_data &&
+            !anime.malDetails &&
+            !anime.score
+    );
+
+    if (missingAnime.length > 0) {
+        await fetchMalData(
+            missingAnime,
+            env.anime_schedule_api,
+            env.MYANIMELIST_CLIENT_ID
+        );
+    }
 
     return new Response(JSON.stringify(archive), {
-        headers: { "Content-Type": "application/json" },
+        headers: {
+            "Content-Type": "application/json",
+        },
     });
 }

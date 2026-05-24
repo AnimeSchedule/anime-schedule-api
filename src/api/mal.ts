@@ -76,9 +76,15 @@ function extractMalIds<T extends BaseAnime>(animeList: T[], log: Logger) {
 /** Load cache from KV */
 async function loadCache(kv: KVNamespace, log: Logger) {
     const cachedJson = await kv.get(CACHE_KEY, "json") as Record<string, MyAnimeListApiData> | null;
+
     const cache = cachedJson ?? {};
-    log({ step: "cache_loaded", totalEntries: Object.keys(cache).length });
-    return {};
+
+    log({
+        step: "cache_loaded",
+        totalEntries: Object.keys(cache).length
+    });
+
+    return cache;
 }
 
 /** Determine which MAL IDs need fetching */
@@ -113,7 +119,7 @@ async function fetchMalBatch<T extends BaseAnime>(
 
     for (let i = 0; i < malIds.length; i += BATCH_SIZE) {
         const batch = malIds.slice(i, i + BATCH_SIZE);
-        await Promise.all(batch.map(async (malId) => {
+        await Promise.allSettled(batch.map(async (malId) => {
             const url = `${MYANIMELIST_API}/anime/${malId}?fields=id,title,main_picture,alternative_titles,synopsis,mean,num_episodes,source,studios,genres,start_date,end_date`;
 
             try {

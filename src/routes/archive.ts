@@ -30,18 +30,21 @@ export async function archiveDetailsHandler(env: Env) {
 
     const allAnime = archive.archive ?? [];
 
-    const missingAnime = allAnime.filter(
-        (anime: any) =>
-            !anime.mal_data &&
-            !anime.malDetails &&
-            !anime.score
+    const hasMissing = allAnime.some(
+        (anime: any) => !("id" in anime)
     );
 
-    if (missingAnime.length > 0) {
+    if (hasMissing) {
         await fetchMalData(
-            missingAnime,
+            allAnime,
             env.anime_schedule_api,
             env.MYANIMELIST_CLIENT_ID
+        );
+
+        await env.anime_schedule_api.put(
+            "aired_archive_details",
+            JSON.stringify(archive),
+            { expirationTtl: getSecondsUntilEndOfUTCDate() }
         );
     }
 

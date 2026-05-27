@@ -1,4 +1,4 @@
-export type archive = {
+export type Archive = {
     success: boolean;
     archive?: ArchiveAnime[];
 };

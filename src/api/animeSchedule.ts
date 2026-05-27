@@ -1,16 +1,24 @@
 import { parseHTML } from "linkedom";
 import { Schedule, Anime } from "../types/anime";
-import { archive, ArchiveAnime } from "../types/archive";
+import { Archive, ArchiveAnime } from "../types/archive";
 
 const MAL_POST_LINK = "https://myanimelist.net/forum/?goto=post&topicid=1692966&id=53221626";
 
+async function fetchForumPost() {
+    const response = await fetch(MAL_POST_LINK, {
+        signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) return null;
+
+    const text = await response.text();
+    const { document } = parseHTML(text);
+    return document;
+}
+
 export async function getAnimeSchedule(): Promise<Schedule> {
     try {
-        const response = await fetch(MAL_POST_LINK);
-        if (!response.ok) return { success: false };
-
-        const text = await response.text();
-        const { document } = parseHTML(text);
+        const document = await fetchForumPost();
+        if (!document) return { success: false };
 
         const postBlock = document
             .getElementById("msg53221626")
@@ -83,13 +91,10 @@ export async function getAnimeSchedule(): Promise<Schedule> {
     }
 }
 
-export async function getAiredArchive(): Promise<archive> {
+export async function getAiredArchive(): Promise<Archive> {
     try {
-        const response = await fetch(MAL_POST_LINK);
-        if (!response.ok) return { success: false };
-
-        const text = await response.text();
-        const { document } = parseHTML(text);
+        const document = await fetchForumPost();
+        if (!document) return { success: false };
 
         const spoilers = document
             .getElementById("msg53221626")

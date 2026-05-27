@@ -1,4 +1,4 @@
-type BaseAnime = {
+export type BaseAnime = {
     title: string;
     url: string;
 };

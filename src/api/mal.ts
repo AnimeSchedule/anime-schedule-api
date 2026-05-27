@@ -1,8 +1,11 @@
 import { MyAnimeListApiData } from "../types/mal";
+import type { BaseAnime } from "../types/baseAnime";
 
 const MYANIMELIST_API = "https://api.myanimelist.net/v2";
 const CACHE_KEY = "mal_cache";
-const BATCH_SIZE = 5;
+const BATCH_SIZE = 10;
+const MAX_RETRIES = 2;
+const FETCH_TIMEOUT_MS = 10_000;
 
 type Logger = (obj: Record<string, any>) => void;
 
@@ -26,7 +29,7 @@ export async function fetchMalData<T extends BaseAnime>(
 
         // Update anime objects with fetched data
         for (const malId of Object.keys(fetched)) {
-            for (const anime of malIdToAnimeMap[malId]) Object.assign(anime as any, fetched[malId]);;
+            for (const anime of malIdToAnimeMap[malId]) Object.assign(anime as any, fetched[malId]);
         }
     }
 
@@ -40,16 +43,6 @@ export async function fetchMalData<T extends BaseAnime>(
     }
 
     log({ step: "fetch_mal_complete", totalFetched: malIdsToFetch.length });
-    animeList.sort((a: any, b: any) => {
-        const aDate = a.end_date ? new Date(a.end_date).getTime() : 0;
-        const bDate = b.end_date ? new Date(b.end_date).getTime() : 0;
-
-        if (!a.end_date && !b.end_date) return 0;
-        if (!a.end_date) return 1;
-        if (!b.end_date) return -1;
-
-        return bDate - aDate;
-    });
 }
 
 /** Extract MAL IDs from anime URLs and map to Anime objects */
@@ -108,7 +101,80 @@ function determineMalIdsToFetch<T extends BaseAnime>(
     return malIdsToFetch;
 }
 
-/** Fetch MAL data in batches */
+/** Fetch a single MAL entry with retry and backoff */
+async function fetchSingleMal<T extends BaseAnime>(
+    malId: string,
+    malIdToAnimeMap: Record<string, T[]>,
+    clientId: string,
+    log: Logger
+): Promise<{ malId: string; data: MyAnimeListApiData } | null> {
+    const url = `${MYANIMELIST_API}/anime/${malId}?fields=id,title,main_picture,alternative_titles,synopsis,mean,num_episodes,source,studios,genres,start_date,end_date`;
+
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+        try {
+            const res = await fetch(url, {
+                headers: { "X-MAL-CLIENT-ID": clientId },
+                signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+            });
+
+            if (res.status === 429) {
+                const retryAfter = Math.min(
+                    parseInt(res.headers.get("Retry-After") || "1", 10) * 1000,
+                    3000
+                );
+                log({ step: "rate_limited", malId, attempt, retryAfterMs: retryAfter });
+                if (attempt < MAX_RETRIES) {
+                    await new Promise((r) => setTimeout(r, retryAfter));
+                    continue;
+                }
+                return null;
+            }
+
+            if (!res.ok) {
+                log({ step: "mal_fetch_failed", malId, status: res.status, attempt });
+                if (attempt < MAX_RETRIES) {
+                    await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+                    continue;
+                }
+                return null;
+            }
+
+            const data = await res.json() as any;
+            if (!data) {
+                log({ step: "no_data_received", malId });
+                return null;
+            }
+
+            const malData: MyAnimeListApiData = {
+                id: data.id,
+                title: data.title,
+                title_english: data?.alternative_titles?.en || null,
+                synopsis: data?.synopsis || null,
+                num_episodes: data?.num_episodes || null,
+                score: data?.mean || null,
+                poster_url: data?.main_picture?.large || data?.main_picture?.medium || null,
+                url: malIdToAnimeMap[malId][0].url,
+                source: data?.source || null,
+                studios: data?.studios?.map((s: any) => s.name).join(", ") || null,
+                genres: data?.genres?.map((g: any) => g.name).join(", ") || null,
+                start_date: data?.start_date || null,
+                end_date: data?.end_date || null,
+            };
+
+            log({ step: "fetched", malId, title: malData.title });
+            return { malId, data: malData };
+        } catch (err) {
+            log({ step: "fetch_error", malId, attempt, error: err });
+            if (attempt < MAX_RETRIES) {
+                await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+                continue;
+            }
+        }
+    }
+    return null;
+}
+
+/** Fetch MAL data in batches with retry */
 async function fetchMalBatch<T extends BaseAnime>(
     malIds: string[],
     malIdToAnimeMap: Record<string, T[]>,
@@ -119,45 +185,15 @@ async function fetchMalBatch<T extends BaseAnime>(
 
     for (let i = 0; i < malIds.length; i += BATCH_SIZE) {
         const batch = malIds.slice(i, i + BATCH_SIZE);
-        await Promise.allSettled(batch.map(async (malId) => {
-            const url = `${MYANIMELIST_API}/anime/${malId}?fields=id,title,main_picture,alternative_titles,synopsis,mean,num_episodes,source,studios,genres,start_date,end_date`;
+        const results = await Promise.allSettled(
+            batch.map((malId) => fetchSingleMal(malId, malIdToAnimeMap, clientId, log))
+        );
 
-            try {
-                const res = await fetch(url, { headers: { "X-MAL-CLIENT-ID": clientId } });
-                if (!res.ok) {
-                    log({ step: "mal_fetch_failed", malId, status: res.status, response: await res.text() });
-                    return;
-                }
-
-                const data = await res.json() as any;
-                if (!data) {
-                    log({ step: "no_data_received", malId });
-                    return;
-                }
-
-                const malData: MyAnimeListApiData = {
-                    id: data.id,
-                    title: data.title,
-                    title_english: data?.alternative_titles?.en || null,
-                    synopsis: data?.synopsis || null,
-                    num_episodes: data?.num_episodes || null,
-                    score: data?.mean || null,
-                    poster_url: data?.main_picture?.large || data?.main_picture?.medium || null,
-                    url: malIdToAnimeMap[malId][0].url,
-                    source: data?.source || null,
-                    studios: data?.studios?.map((s: any) => s.name).join(", ") || null,
-                    genres: data?.genres?.map((g: any) => g.name).join(", ") || null,
-                    start_date: data?.start_date || null,
-                    end_date: data?.end_date || null,
-                };
-                console.log(`Fetched MAL data for ID ${malId}: ${malData.title} ${malData.end_date}`);
-
-                fetchedData[malId] = malData;
-                log({ step: "fetched", malId, title: malData.title });
-            } catch (err) {
-                log({ step: "fetch_error", malId, error: err });
+        for (const result of results) {
+            if (result.status === "fulfilled" && result.value) {
+                fetchedData[result.value.malId] = result.value.data;
             }
-        }));
+        }
     }
 
     return fetchedData;

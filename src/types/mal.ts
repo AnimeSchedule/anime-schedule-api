@@ -7,9 +7,9 @@ export type MyAnimeListApiData = {
     score: number | null;
     poster_url: string | null;
     url: string; 
-    source: string;
-    studios: string;
-    genres: string;
+    source: string | null;
+    studios: string | null;
+    genres: string | null;
     start_date: string | null;
     end_date: string | null;
 };

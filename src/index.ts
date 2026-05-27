@@ -10,48 +10,73 @@ function withCors(response: Response): Response {
     headers.set("Access-Control-Allow-Methods", "GET");
     headers.set("Access-Control-Allow-Headers", "Content-Type");
     headers.set("Access-Control-Max-Age", "86400"); // 24 hours
-    return new Response(response.body, { ...response, headers });
+    if (!headers.has("Cache-Control")) {
+        headers.set("Cache-Control", "public, max-age=300, stale-while-revalidate=60");
+    }
+    return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+    });
 }
 
 export default {
     async fetch(request: Request, env: Env): Promise<Response> {
-        const { pathname } = new URL(request.url);
-
-        if (request.method === "OPTIONS") {
-            return new Response(null, {
-                status: 204,
-                headers: {
-                    "Access-Control-Allow-Origin": "*",
-                    "Access-Control-Allow-Methods": "GET",
-                    "Access-Control-Allow-Headers": "Content-Type",
-                    "Access-Control-Max-Age": "86400",
-                },
-            });
+        try {
+            return await handleRequest(request, env);
+        } catch (err) {
+            console.error("Unhandled error:", err);
+            return withCors(new Response(
+                JSON.stringify({ success: false, error: "Internal Server Error" }),
+                { status: 500, headers: { "Content-Type": "application/json" } }
+            ));
         }
-
-        if (request.method !== "GET") {
-            return withCors(new Response("Method Not Allowed", { status: 405 }));
-        }
-
-        let response: Response;
-
-        switch (pathname) {
-            case "/":
-                response = await rootHandler(env);
-                break;
-            case "/details":
-                response = await detailsHandler(env);
-                break;
-            case "/archive":
-                response = await archiveHandler(env);
-                break;
-            case "/archive/details":
-                response = await archiveDetailsHandler(env);
-                break;
-            default:
-                response = new Response("Not Found", { status: 404 });
-        }
-
-        return withCors(response);
     },
 } satisfies ExportedHandler<Env>;
+
+async function handleRequest(request: Request, env: Env): Promise<Response> {
+    const { pathname } = new URL(request.url);
+
+    if (request.method === "OPTIONS") {
+        return new Response(null, {
+            status: 204,
+            headers: {
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Methods": "GET",
+                "Access-Control-Allow-Headers": "Content-Type",
+                "Access-Control-Max-Age": "86400",
+            },
+        });
+    }
+
+    if (request.method !== "GET") {
+        return withCors(new Response(
+            JSON.stringify({ success: false, error: "Method Not Allowed" }),
+            { status: 405, headers: { "Content-Type": "application/json" } }
+        ));
+    }
+
+    let response: Response;
+
+    switch (pathname) {
+        case "/":
+            response = await rootHandler(env);
+            break;
+        case "/details":
+            response = await detailsHandler(env);
+            break;
+        case "/archive":
+            response = await archiveHandler(env);
+            break;
+        case "/archive/details":
+            response = await archiveDetailsHandler(env);
+            break;
+        default:
+            response = new Response(
+                JSON.stringify({ success: false, error: "Not Found" }),
+                { status: 404, headers: { "Content-Type": "application/json" } }
+            );
+    }
+
+    return withCors(response);
+}

@@ -140,6 +140,8 @@ In the GitHub repository's **Settings → Secrets and variables → Actions**, a
 * `CLOUDFLARE_ACCOUNT_ID`: the account containing the Worker and configured KV namespace.
 * `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with permission to deploy the
   Worker in that account (for example, the **Edit Cloudflare Workers** template).
+* `WORKER_SUBDOMAIN` (optional): the workers.dev subdomain to mask in deployment
+  logs, such as `your-subdomain` from `worker.your-subdomain.workers.dev`.
 
 Configure `MYANIMELIST_CLIENT_ID` as a Cloudflare Worker secret separately, as
 described above. The workflow does not provision Worker secrets or the KV namespace.

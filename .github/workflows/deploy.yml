@@ -34,6 +34,11 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Mask workers.dev subdomain
+        if: env.WORKER_SUBDOMAIN != ''
+        run: echo "::add-mask::${WORKER_SUBDOMAIN}"
+        env:
+          WORKER_SUBDOMAIN: ${{ secrets.WORKER_SUBDOMAIN }}
       - name: Deploy to Cloudflare Workers
         run: |
           COMMIT_MESSAGE=$(git log -1 --pretty=%s)

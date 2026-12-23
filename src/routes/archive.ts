@@ -20,6 +20,25 @@ export async function archiveHandler(env: Env) {
 
 
 export async function archiveDetailsHandler(env: Env) {
+    const { archive, remaining } = await warmArchiveDetails(env);
+
+    const complete = remaining === 0;
+    const body = { ...archive, complete, remaining };
+
+    return new Response(JSON.stringify(body), {
+        headers: {
+            "Content-Type": "application/json",
+            // Don't let the CDN pin an incomplete payload; only cache once fully enriched.
+            "Cache-Control": complete
+                ? "public, max-age=300, stale-while-revalidate=60"
+                : "no-store",
+        },
+    });
+}
+
+// Loads the archive and enriches a capped chunk of missing items from MAL. Shared by the
+// request handler and the daily cron warm-up.
+export async function warmArchiveDetails(env: Env) {
     const archive = await getOrSetKV(
         env.anime_schedule_api,
         "aired_archive_details",
@@ -34,12 +53,14 @@ export async function archiveDetailsHandler(env: Env) {
         (anime: any) => !("id" in anime)
     );
 
+    let remaining = 0;
+
     if (hasMissing) {
-        await fetchMalData(
+        ({ remaining } = await fetchMalData(
             allAnime,
             env.anime_schedule_api,
             env.MYANIMELIST_CLIENT_ID
-        );
+        ));
 
         await env.anime_schedule_api.put(
             "aired_archive_details",
@@ -48,9 +69,5 @@ export async function archiveDetailsHandler(env: Env) {
         );
     }
 
-    return new Response(JSON.stringify(archive), {
-        headers: {
-            "Content-Type": "application/json",
-        },
-    });
+    return { archive, remaining };
 }

@@ -15,7 +15,11 @@
 			"binding": "anime_schedule_api",
 			"id": "e120c1788d104b2caeb634a5613082a6"
 		}
-	]
+	],
+	"triggers": {
+		// Daily warm-up at 00:05 UTC, just after the archive's end-of-day TTL rollover.
+		"crons": ["5 0 * * *"]
+	}
 	/**
 	 * Smart Placement
 	 * Docs: https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement

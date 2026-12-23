@@ -1,5 +1,7 @@
 # 🎌 Anime Schedule API
 
+[![CI](https://github.com/itszechs/anime-schedule-api/actions/workflows/ci.yml/badge.svg)](https://github.com/itszechs/anime-schedule-api/actions/workflows/ci.yml)
+
 A blazing-fast, cache-optimized API to fetch the daily airing anime schedule.  
 Perfect for anime apps, dashboards, and hobby projects that need a simple way to know **what anime is airing today**.
 
@@ -92,10 +94,20 @@ Create the KV namespace used for caching:
 npx wrangler kv namespace create anime_schedule_api
 ```
 
-### 3. Add MyAnimeList API Client ID in Secrets
+Update the namespace `id` in `wrangler.jsonc` with the ID returned by Wrangler.
+
+### 3. Configure the MyAnimeList API Client ID
+
+For local development, create `.dev.vars` in the project root:
+
+```dotenv
+MYANIMELIST_CLIENT_ID=your-myanimelist-client-id
+```
+
+For the deployed Worker, set the secret with:
 
 ```bash
-wrangler secret put MYANIMELIST_CLIENT_ID
+npx wrangler secret put MYANIMELIST_CLIENT_ID
 ```
 
 ### 4. Run locally
@@ -120,7 +132,7 @@ npm run deploy
 
 ## 📡 Usage
 
-The API exposes two main endpoints:
+The API exposes four endpoints:
 
 ### 🔹 `GET /`
 
@@ -161,17 +173,40 @@ Response:
 ```json
 {
   "success": true,
-  "data": [
+  "days": [
     {
-      "title": "Sousou no Frieren",
-      "mal_id": 52991,
-      "episodes": 28,
-      "studios": ["Madhouse"],
-      "genres": ["Adventure", "Drama", "Fantasy"]
+      "day": "monday",
+      "anime": [
+        {
+          "title": "Sousou no Frieren",
+          "url": "https://myanimelist.net/anime/52991",
+          "status": { "aired": 28, "total": 28 },
+          "id": 52991,
+          "title_english": "Frieren: Beyond Journey's End",
+          "studios": "Madhouse",
+          "genres": "Adventure, Drama, Fantasy"
+        }
+      ]
     }
   ]
 }
 ```
+
+---
+
+### 🔹 `GET /archive`
+
+Returns the airing archive scraped from the MyAnimeList community schedule.
+The response contains `success` and `archive`; archive entries initially include
+their title, MyAnimeList URL, and studio.
+
+### 🔹 `GET /archive/details`
+
+Returns the archive progressively enriched with MyAnimeList metadata. The
+response includes `complete` and `remaining`; incomplete responses are not
+cached by the CDN, and requests fetch up to 15 missing entries at a time.
+The app polls while enrichment is in progress. A daily Cloudflare Cron Trigger
+also warms the archive cache at 00:05 UTC.
 
 ---
 
@@ -180,8 +215,8 @@ Response:
 * The data source for this project is the amazing [MyAnimeList forum post](https://myanimelist.net/forum/?topicid=1692966), maintained and updated by the community.
   🙏 Huge thanks to **Kenny_Stryker** and everyone else involved in creating and maintaining that post.
 
-* Additional anime metadata provided by the [MyAnimeList API](https://myanimelist.net/apiconfig/references/api/v2),.
-  **All MyAnimeList responses are cached in Workers KV when using the `/details` endpoint.**
+* Additional anime metadata is provided by the [MyAnimeList API](https://myanimelist.net/apiconfig/references/api/v2).
+  MyAnimeList responses are cached in Workers KV for `/details` and `/archive/details`.
 
 This API was built for **personal use** and later open-sourced for the community.
 If the post author or contributors ever raise concerns, the public distribution will be **gladly taken down** out of respect.

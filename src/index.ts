@@ -1,7 +1,7 @@
 import type { Env } from "./types/env";
 import { rootHandler } from "./routes/root";
 import { detailsHandler } from "./routes/details";
-import { archiveHandler, archiveDetailsHandler } from "./routes/archive";
+import { archiveHandler, archiveDetailsHandler, warmArchiveDetails } from "./routes/archive";
 
 
 function withCors(response: Response): Response {
@@ -31,6 +31,15 @@ export default {
                 { status: 500, headers: { "Content-Type": "application/json" } }
             ));
         }
+    },
+
+    // Daily warm-up so the MAL cache stays populated without relying on user traffic.
+    async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+        ctx.waitUntil(
+            warmArchiveDetails(env).catch((err) =>
+                console.error("Scheduled warm-up failed:", err)
+            )
+        );
     },
 } satisfies ExportedHandler<Env>;
 

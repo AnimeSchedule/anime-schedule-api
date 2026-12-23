@@ -6,6 +6,8 @@ const CACHE_KEY = "mal_cache";
 const BATCH_SIZE = 10;
 const MAX_RETRIES = 2;
 const FETCH_TIMEOUT_MS = 10_000;
+// Allow up to three attempts per ID while staying within the 50-subrequest limit.
+const MAX_FETCH_PER_RUN = 15;
 
 type Logger = (obj: Record<string, any>) => void;
 
@@ -18,14 +20,15 @@ export async function fetchMalData<T extends BaseAnime>(
     const { activeMalIds, malIdToAnimeMap } = extractMalIds(animeList, log);
 
     const cache = await loadCache(kv, log);
-    const malIdsToFetch = determineMalIdsToFetch(activeMalIds, malIdToAnimeMap, cache, log);
+    const allMissing = determineMalIdsToFetch(activeMalIds, malIdToAnimeMap, cache, log);
+    const malIdsToFetch = allMissing.slice(0, MAX_FETCH_PER_RUN);
 
     let cacheUpdated = false;
 
     if (malIdsToFetch.length > 0) {
-        const fetched = await fetchMalBatch(malIdsToFetch, malIdToAnimeMap, MYANIMELIST_CLIENT_ID, log);
-        Object.assign(cache, fetched);
-        cacheUpdated = true;
+        // Persists incrementally so progress survives if the worker is terminated mid-run.
+        const fetched = await fetchMalBatch(malIdsToFetch, malIdToAnimeMap, MYANIMELIST_CLIENT_ID, kv, cache, log);
+        cacheUpdated = Object.keys(fetched).length > 0;
 
         // Update anime objects with fetched data
         for (const malId of Object.keys(fetched)) {
@@ -42,7 +45,12 @@ export async function fetchMalData<T extends BaseAnime>(
         log({ step: "cache_unchanged" });
     }
 
-    log({ step: "fetch_mal_complete", totalFetched: malIdsToFetch.length });
+    let remaining = 0;
+    for (const malId of activeMalIds) if (!cache[malId]) remaining++;
+
+    log({ step: "fetch_mal_complete", totalFetched: malIdsToFetch.length, remaining });
+
+    return { remaining };
 }
 
 /** Extract MAL IDs from anime URLs and map to Anime objects */
@@ -174,11 +182,13 @@ async function fetchSingleMal<T extends BaseAnime>(
     return null;
 }
 
-/** Fetch MAL data in batches with retry */
+/** Fetch MAL data in batches with retry, persisting the cache after each batch */
 async function fetchMalBatch<T extends BaseAnime>(
     malIds: string[],
     malIdToAnimeMap: Record<string, T[]>,
     clientId: string,
+    kv: KVNamespace,
+    cache: Record<string, MyAnimeListApiData>,
     log: Logger
 ) {
     const fetchedData: Record<string, MyAnimeListApiData> = {};
@@ -189,10 +199,18 @@ async function fetchMalBatch<T extends BaseAnime>(
             batch.map((malId) => fetchSingleMal(malId, malIdToAnimeMap, clientId, log))
         );
 
+        let batchAdded = false;
         for (const result of results) {
             if (result.status === "fulfilled" && result.value) {
                 fetchedData[result.value.malId] = result.value.data;
+                cache[result.value.malId] = result.value.data;
+                batchAdded = true;
             }
+        }
+
+        if (batchAdded) {
+            await kv.put(CACHE_KEY, JSON.stringify(cache));
+            log({ step: "cache_put_batch", totalEntries: Object.keys(cache).length });
         }
     }
 

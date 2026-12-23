@@ -128,6 +128,22 @@ http://localhost:8787
 npm run deploy
 ```
 
+### GitHub Actions deployment
+
+Pushes to `main` and manual runs of **Deploy Worker** on `main` run CI first,
+then deploy to Cloudflare only if verification succeeds. Pull requests run CI
+without deploying. CI installs locked dependencies, type-checks, and builds a
+Worker bundle with Wrangler's dry-run mode.
+
+In the GitHub repository's **Settings → Secrets and variables → Actions**, add:
+
+* `CLOUDFLARE_ACCOUNT_ID`: the account containing the Worker and configured KV namespace.
+* `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with permission to deploy the
+  Worker in that account (for example, the **Edit Cloudflare Workers** template).
+
+Configure `MYANIMELIST_CLIENT_ID` as a Cloudflare Worker secret separately, as
+described above. The workflow does not provision Worker secrets or the KV namespace.
+
 ---
 
 ## 📡 Usage

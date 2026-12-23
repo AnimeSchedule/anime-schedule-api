@@ -69,6 +69,10 @@ web_modules/
 
 .eslintcache
 
+# Editor settings
+
+.vscode/
+
 # Optional stylelint cache
 
 .stylelintcache

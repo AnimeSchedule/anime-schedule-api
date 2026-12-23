@@ -1,6 +1,7 @@
 # 🎌 Anime Schedule API
 
-[![CI](https://github.com/itszechs/anime-schedule-api/actions/workflows/ci.yml/badge.svg)](https://github.com/itszechs/anime-schedule-api/actions/workflows/ci.yml)
+[![CI](https://github.com/AnimeSchedule/anime-schedule-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AnimeSchedule/anime-schedule-api/actions/workflows/ci.yml)
+[![Deploy Worker](https://github.com/AnimeSchedule/anime-schedule-api/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/AnimeSchedule/anime-schedule-api/actions/workflows/deploy.yml)
 
 A blazing-fast, cache-optimized API to fetch the daily airing anime schedule.  
 Perfect for anime apps, dashboards, and hobby projects that need a simple way to know **what anime is airing today**.
@@ -130,10 +131,11 @@ npm run deploy
 
 ### GitHub Actions deployment
 
-Pushes to `main` and manual runs of **Deploy Worker** on `main` run CI first,
-then deploy to Cloudflare only if verification succeeds. Pull requests run CI
-without deploying. CI installs locked dependencies, type-checks, and builds a
-Worker bundle with Wrangler's dry-run mode.
+Pushes to `main` run CI independently for its status badge. They also run
+**Deploy Worker**, which calls CI again and deploys to Cloudflare only if that
+verification succeeds. Manual deploy runs on `main` follow the same gate. Pull
+requests run CI without deploying. CI installs locked dependencies, type-checks,
+and builds a Worker bundle with Wrangler's dry-run mode.
 
 In the GitHub repository's **Settings → Secrets and variables → Actions**, add:
 

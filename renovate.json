@@ -1,16 +1,41 @@
 {
 	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
 	"extends": [
-		"config:recommended"
+		"config:recommended",
+		":semanticCommits",
+		"security:minimumReleaseAgeNpm",
+		":maintainLockFilesWeekly"
 	],
+	"timezone": "Asia/Kolkata",
+	"schedule": ["before 9am on monday"],
+	"prBodyTemplate": "{{{table}}}{{{warnings}}}{{{notes}}}{{{changelogs}}}{{{controls}}}",
 	"platformAutomerge": false,
+	"lockFileMaintenance": {
+		"automerge": true
+	},
 	"packageRules": [
 		{
-			"description": "Automerge stable non-major development dependency updates",
+			"description": "Group stable non-major dev dependency updates and automerge when CI passes",
 			"matchDepTypes": ["devDependencies"],
 			"matchUpdateTypes": ["minor", "patch"],
 			"matchCurrentVersion": "!/^0/",
+			"groupName": "non-major dev dependencies",
+			"groupSlug": "dev-minor-patch",
 			"automerge": true
+		},
+		{
+			"description": "Group stable non-major runtime dependency updates for manual review",
+			"matchDepTypes": ["dependencies"],
+			"matchUpdateTypes": ["minor", "patch"],
+			"matchCurrentVersion": "!/^0/",
+			"groupName": "non-major dependencies",
+			"groupSlug": "minor-patch"
+		},
+		{
+			"description": "Group GitHub Actions updates",
+			"matchManagers": ["github-actions"],
+			"groupName": "GitHub Actions",
+			"groupSlug": "github-actions"
 		}
 	]
 }
